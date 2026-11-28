@@ -44,6 +44,7 @@ public class AuthController {
                 .secure(true)
                 .path("/")
                 .sameSite("None")
+                .partitioned(true)
                 .maxAge(Duration.ofDays(3))
                 .build();
 

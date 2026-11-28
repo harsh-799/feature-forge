@@ -60,6 +60,7 @@ public class CustomCsrfTokenRepository implements CsrfTokenRepository {
                 .secure(true)
                 .path("/")
                 .sameSite("None")
+                .partitioned(true)
                 .maxAge(token != null ? TOKEN_EXPIRY : Duration.ZERO)
                 .build();
 

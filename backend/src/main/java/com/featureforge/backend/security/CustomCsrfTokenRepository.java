@@ -24,7 +24,7 @@ public class CustomCsrfTokenRepository implements CsrfTokenRepository {
     private static final String COOKIE_NAME = "__Host-XSRF-TOKEN";
     private static final String HEADER_NAME = "X-XSRF-TOKEN";
     private static final String PARAMETER_NAME = "_csrf";
-    private static final Duration TOKEN_EXPIRY = Duration.ofMinutes(15);
+    private static final Duration TOKEN_EXPIRY = Duration.ofMinutes(30);
 
     private final CsrfTokenService csrfTokenService;
 

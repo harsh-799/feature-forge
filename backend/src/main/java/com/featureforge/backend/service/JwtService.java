@@ -27,7 +27,7 @@ public class JwtService {
                 .subject(email)
                 .issuedAt(new Date())
                 .expiration(
-                        Date.from(Instant.now().plus(Duration.ofDays(3)))
+                        Date.from(Instant.now().plus(Duration.ofMinutes(15)))
                 )
                 .signWith(getSigningKey())
                 .compact();

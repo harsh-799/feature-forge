@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestCookieException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -421,6 +422,32 @@ public class GlobalExceptionHandler {
                 .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDetails);
+    }
+
+    @ExceptionHandler({RefreshTokenNotFoundException.class, InvalidRefreshTokenException.class})
+    public ResponseEntity<ErrorDetails> handleRefreshTokenException(RuntimeException ex) {
+        ErrorDetails errorDetails = ErrorDetails.builder()
+                .success(false)
+                .message(ex.getMessage())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorDetails);
+    }
+
+    @ExceptionHandler(MissingRequestCookieException.class)
+    public ResponseEntity<ErrorDetails> handleMissingRequestCookieException(MissingRequestCookieException ex) {
+        boolean isRefreshCookie = "__Host-REFRESH-TOKEN".equals(ex.getCookieName());
+        HttpStatus status = isRefreshCookie ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST;
+        String message = isRefreshCookie
+                ? "Refresh token is missing"
+                : "Missing required cookie: " + ex.getCookieName();
+
+        ErrorDetails errorDetails = ErrorDetails.builder()
+                .success(false)
+                .message(message)
+                .build();
+
+        return ResponseEntity.status(status).body(errorDetails);
     }
 
 

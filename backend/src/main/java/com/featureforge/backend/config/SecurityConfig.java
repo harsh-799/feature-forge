@@ -53,6 +53,7 @@ public class SecurityConfig {
                 .requestMatchers("/health").permitAll()
                 .requestMatchers("/auth/forgot-password").permitAll()
                 .requestMatchers("/auth/reset-password").permitAll()
+                .requestMatchers("/auth/refresh").permitAll()
                 .anyRequest().authenticated()
         );
 
@@ -83,7 +84,8 @@ public class SecurityConfig {
                 .ignoringRequestMatchers(
                         "/auth/login",
                         "/auth/register",
-                        "/auth/forgot-password"
+                        "/auth/forgot-password",
+                        "/auth/refresh"
                 )
         );
 

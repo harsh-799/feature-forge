@@ -1,12 +1,11 @@
 package com.featureforge.backend.controller;
 
-import com.featureforge.backend.dto.request.ChangePasswordRequest;
-import com.featureforge.backend.dto.request.ResetPasswordRequest;
-import com.featureforge.backend.dto.request.LoginRequest;
-import com.featureforge.backend.dto.request.RegisterRequest;
+import com.featureforge.backend.dto.RefreshTokenResult;
+import com.featureforge.backend.dto.request.*;
 import com.featureforge.backend.dto.response.*;
 import com.featureforge.backend.service.AuthService;
 import com.featureforge.backend.service.CsrfTokenService;
+import com.featureforge.backend.service.RefreshTokenService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -27,6 +26,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final CsrfTokenService csrfTokenService;
+    private final RefreshTokenService refreshTokenService;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
@@ -38,14 +38,24 @@ public class AuthController {
 
         LoginResponse loginResponse = authService.login(loginRequest);
 
-        ResponseCookie cookie = ResponseCookie
-                .from("__Host-ACCESS-TOKEN", loginResponse.getToken())
+        ResponseCookie accessCookie = ResponseCookie
+                .from("__Host-ACCESS-TOKEN", loginResponse.getAccessToken())
                 .httpOnly(true)
                 .secure(true)
                 .path("/")
                 .sameSite("None")
                 .partitioned(true)
-                .maxAge(Duration.ofDays(3))
+                .maxAge(Duration.ofMinutes(15))
+                .build();
+
+        ResponseCookie refreshCookie = ResponseCookie
+                .from("__Host-REFRESH-TOKEN", loginResponse.getRefreshToken())
+                .httpOnly(true)
+                .secure(true)
+                .path("/")
+                .sameSite("None")
+                .partitioned(true)
+                .maxAge(Duration.ofDays(7))
                 .build();
 
         LoginResponse response = LoginResponse.builder()
@@ -57,7 +67,8 @@ public class AuthController {
 
         return ResponseEntity
                 .status(HttpStatus.OK)
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
                 .body(response);
     }
 
@@ -86,5 +97,45 @@ public class AuthController {
                 new CsrfTokenResponse(csrfToken.getToken())
         );
     }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<RefreshResponse> refresh(
+            @CookieValue("__Host-REFRESH-TOKEN") String refreshToken) {
+
+        RefreshTokenResult tokenResponse =
+                refreshTokenService.refreshToken(refreshToken);
+
+        ResponseCookie accessCookie = ResponseCookie
+                .from("__Host-ACCESS-TOKEN", tokenResponse.getAccessToken())
+                .httpOnly(true)
+                .secure(true)
+                .path("/")
+                .sameSite("None")
+                .partitioned(true)
+                .maxAge(Duration.ofMinutes(15))
+                .build();
+
+        ResponseCookie refreshCookie = ResponseCookie
+                .from("__Host-REFRESH-TOKEN", tokenResponse.getRefreshToken())
+                .httpOnly(true)
+                .secure(true)
+                .path("/")
+                .sameSite("None")
+                .partitioned(true)
+                .maxAge(Duration.ofDays(7))
+                .build();
+
+        RefreshResponse response = new RefreshResponse(
+                true,
+                "Tokens refreshed successfully"
+        );
+
+        return ResponseEntity
+                .ok()
+                .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                .body(response);
+    }
+
 
 }

@@ -36,6 +36,7 @@ public class AuthService {
     private JwtService jwtService;
     private EmailService emailService;
     private HashingUtil hashingUtil;
+    private RefreshTokenService refreshTokenService;
 
     public RegisterResponse register(RegisterRequest registerRequest) {
 
@@ -66,12 +67,16 @@ public class AuthService {
 
         CustomUserDetails user = (CustomUserDetails) authenticated.getPrincipal();
 
-        String token = jwtService.generateJWTToken(user.getUsername());
+        String accessToken = jwtService.generateJWTToken(user.getUsername());
+
+        String refreshToken = refreshTokenService
+                .generateRefreshToken(user.getUser().getId());
 
         return LoginResponse.builder()
                 .status(true)
                 .message("Logged in successfully")
-                .token(token)
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
                 .fullName(user.getUser().getFullname())
                 .email(user.getUser().getEmail())
                 .build();

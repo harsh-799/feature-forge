@@ -20,7 +20,7 @@ public class CsrfTokenService {
 
     private final HashingUtil hashingUtil;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    private static final Duration TOKEN_EXPIRY = Duration.ofMinutes(15);
+    private static final Duration TOKEN_EXPIRY = Duration.ofMinutes(30);
 
     public String generateNewCsrfToken(String userIdentifier) {
 

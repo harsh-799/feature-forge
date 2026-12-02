@@ -2,8 +2,8 @@ package com.featureforge.backend.entity;
 
 import com.featureforge.backend.enums.RefreshTokenStatus;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
+
 import java.time.Instant;
 
 @Entity
@@ -18,6 +18,9 @@ import java.time.Instant;
 )
 @Getter
 @Setter
+@Builder
+@NoArgsConstructor()
+@AllArgsConstructor
 public class RefreshToken {
 
     @Id
@@ -40,6 +43,7 @@ public class RefreshToken {
     private RefreshTokenStatus status;
 
     @Column(name = "created_at", nullable = false)
+    @Builder.Default
     private Instant createdAt = Instant.now();
 
     @Column(name = "expires_at", nullable = false)

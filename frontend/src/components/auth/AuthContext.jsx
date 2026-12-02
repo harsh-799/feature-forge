@@ -4,6 +4,7 @@ import {
   subscribeTo401,
   fetchCsrfToken,
   setInMemoryCsrfToken,
+  getInMemoryCsrfToken,
   clearInMemoryCsrfToken,
   getCsrfInitPromise
 } from '../../api/apiClient';
@@ -101,10 +102,20 @@ export const AuthProvider = ({ children }) => {
         });
 
       try {
-        // Safe GET request to validate existing session with backend (not blocked by CSRF promise)
+        // Safe GET request to validate/refresh session with backend (not blocked by CSRF promise)
         await listWorkspaces();
         if (active) {
           setAuthState('authenticated');
+          // If initial parallel /auth/csrf failed with an expired access token before refresh succeeded, initialize CSRF now
+          if (!getInMemoryCsrfToken()) {
+            fetchCsrfToken()
+              .then((token) => {
+                if (active) setCsrfToken(token);
+              })
+              .catch(() => {
+                // Will be lazily fetched on next state-changing request
+              });
+          }
         }
       } catch (error) {
         if (!active) return;

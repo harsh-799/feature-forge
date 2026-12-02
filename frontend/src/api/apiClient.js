@@ -16,6 +16,7 @@ const notify401 = () => {
 // In-memory CSRF token storage (strictly memory-only; never saved to localStorage or sessionStorage)
 let inMemoryCsrfToken = null;
 let csrfInitPromise = null;
+let refreshAuthPromise = null;
 
 export const setInMemoryCsrfToken = (token) => {
   inMemoryCsrfToken = token;
@@ -31,6 +32,61 @@ export const clearInMemoryCsrfToken = () => {
 };
 
 /**
+ * Refresh access and refresh token cookies via POST /auth/refresh.
+ * Uses a singleton promise so concurrent 401 responses share one rotation request.
+ */
+export const refreshAccessToken = async () => {
+  if (refreshAuthPromise) {
+    return refreshAuthPromise;
+  }
+
+  refreshAuthPromise = (async () => {
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw { response: { data: errorData, status: response.status } };
+    }
+
+    return response.json().catch(() => ({ success: true }));
+  })().finally(() => {
+    refreshAuthPromise = null;
+  });
+
+  return refreshAuthPromise;
+};
+
+const requestCsrfEndpoint = async () => {
+  // Backend AuthController has @GetMapping("/csrf") under @RequestMapping("/auth") -> /auth/csrf
+  let response = await fetch(`${API_BASE_URL}/auth/csrf`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  // Forward/backward compatibility fallback in case endpoint is mapped at /csrf
+  if (response.status === 404) {
+    response = await fetch(`${API_BASE_URL}/csrf`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+  }
+
+  return response;
+};
+
+/**
  * Fetch CSRF token from backend.
  * Uses a singleton promise to avoid duplicate /csrf requests during the same initialization cycle.
  * Backend sets HttpOnly cookie __Host-XSRF-TOKEN and returns JSON { csrfToken: string }.
@@ -42,24 +98,11 @@ export const fetchCsrfToken = async () => {
 
   csrfInitPromise = (async () => {
     try {
-      // Backend AuthController has @GetMapping("/csrf") under @RequestMapping("/auth") -> /auth/csrf
-      let response = await fetch(`${API_BASE_URL}/auth/csrf`, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      let response = await requestCsrfEndpoint();
 
-      // Forward/backward compatibility fallback in case endpoint is mapped at /csrf
-      if (response.status === 404) {
-        response = await fetch(`${API_BASE_URL}/csrf`, {
-          method: 'GET',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
+      if (response.status === 401) {
+        await refreshAccessToken();
+        response = await requestCsrfEndpoint();
       }
 
       if (!response.ok) {
@@ -100,7 +143,21 @@ const isCsrfExemptEndpoint = (url) => {
     pathname.endsWith('/auth/login') ||
     pathname.endsWith('/auth/register') ||
     pathname.endsWith('/auth/forgot-password') ||
-    pathname.endsWith('/auth/reset-password')
+    pathname.endsWith('/auth/reset-password') ||
+    pathname.endsWith('/auth/refresh')
+  );
+};
+
+const isAuthExcludedFrom401Refresh = (url) => {
+  const pathname = url.split('?')[0];
+  return (
+    pathname.endsWith('/auth/login') ||
+    pathname.endsWith('/auth/register') ||
+    pathname.endsWith('/auth/forgot-password') ||
+    pathname.endsWith('/auth/reset-password') ||
+    pathname.endsWith('/auth/refresh') ||
+    pathname.endsWith('/auth/csrf') ||
+    pathname.endsWith('/csrf')
   );
 };
 
@@ -131,7 +188,11 @@ export const request = async (path, options = {}) => {
       if (!inMemoryCsrfToken) {
         try {
           await fetchCsrfToken();
-        } catch {
+        } catch (err) {
+          if (err?.response?.status === 401) {
+            notify401();
+            throw err;
+          }
           // Handled below if token remains unavailable
         }
       }
@@ -157,14 +218,17 @@ export const request = async (path, options = {}) => {
 
   const response = await fetch(url, fetchOptions);
 
-  // Handle unauthorized response globally, excluding login, register, and CSRF check
-  if (
-    response.status === 401 &&
-    !url.endsWith('/auth/login') &&
-    !url.endsWith('/auth/register') &&
-    !url.endsWith('/auth/csrf') &&
-    !url.endsWith('/csrf')
-  ) {
+  // Handle 401 Unauthorized: attempt one silent refresh-token rotation before logging out
+  if (response.status === 401 && !isAuthExcludedFrom401Refresh(url)) {
+    if (!options._retriedAuth) {
+      try {
+        await refreshAccessToken();
+        return request(path, { ...options, _retriedAuth: true });
+      } catch {
+        // Refresh failed or refresh token missing/expired; fall through to global 401 logout
+      }
+    }
+
     notify401();
     const errorData = await response.json().catch(() => ({}));
     throw { response: { data: errorData, status: 401 } };

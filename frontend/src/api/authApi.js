@@ -1,4 +1,4 @@
-import { request, fetchCsrfToken } from './apiClient';
+import { request, fetchCsrfToken, refreshAccessToken } from './apiClient';
 
 export const login = async (credentials) => {
   return request('/auth/login', {
@@ -38,6 +38,10 @@ export const getCsrfToken = async () => {
   return fetchCsrfToken();
 };
 
+export const refreshSession = async () => {
+  return refreshAccessToken();
+};
+
 export const getErrorMessage = (error) => {
   if (error.response && error.response.data) {
     const data = error.response.data;
@@ -51,4 +55,4 @@ export const getErrorMessage = (error) => {
   return error.message || 'Something went wrong. Please try again.';
 };
 
-export default { login, register, changePassword, forgotPassword, resetPassword, getCsrfToken, getErrorMessage };
+export default { login, register, changePassword, forgotPassword, resetPassword, getCsrfToken, refreshSession, getErrorMessage };

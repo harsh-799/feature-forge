@@ -436,7 +436,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MissingRequestCookieException.class)
     public ResponseEntity<ErrorDetails> handleMissingRequestCookieException(MissingRequestCookieException ex) {
-        boolean isRefreshCookie = "__Host-REFRESH-TOKEN".equals(ex.getCookieName());
+        boolean isRefreshCookie = "__Secure-REFRESH-TOKEN".equals(ex.getCookieName());
         HttpStatus status = isRefreshCookie ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST;
         String message = isRefreshCookie
                 ? "Refresh token is missing"

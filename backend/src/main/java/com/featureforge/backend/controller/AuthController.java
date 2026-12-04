@@ -49,10 +49,10 @@ public class AuthController {
                 .build();
 
         ResponseCookie refreshCookie = ResponseCookie
-                .from("__Host-REFRESH-TOKEN", loginResponse.getRefreshToken())
+                .from("__Secure-REFRESH-TOKEN", loginResponse.getRefreshToken())
                 .httpOnly(true)
                 .secure(true)
-                .path("/")
+                .path("/auth/refresh")
                 .sameSite("None")
                 .partitioned(true)
                 .maxAge(Duration.ofDays(7))
@@ -100,7 +100,7 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<RefreshResponse> refresh(
-            @CookieValue("__Host-REFRESH-TOKEN") String refreshToken) {
+            @CookieValue("__Secure-REFRESH-TOKEN") String refreshToken) {
 
         RefreshTokenResult tokenResponse =
                 refreshTokenService.refreshToken(refreshToken);
@@ -116,10 +116,10 @@ public class AuthController {
                 .build();
 
         ResponseCookie refreshCookie = ResponseCookie
-                .from("__Host-REFRESH-TOKEN", tokenResponse.getRefreshToken())
+                .from("__Secure-REFRESH-TOKEN", tokenResponse.getRefreshToken())
                 .httpOnly(true)
                 .secure(true)
-                .path("/")
+                .path("/auth/refresh")
                 .sameSite("None")
                 .partitioned(true)
                 .maxAge(Duration.ofDays(7))

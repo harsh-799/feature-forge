@@ -4,8 +4,9 @@ import com.featureforge.backend.service.CsrfTokenService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
@@ -18,15 +19,17 @@ import java.time.Duration;
 import java.util.Arrays;
 
 @Component
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class CustomCsrfTokenRepository implements CsrfTokenRepository {
 
     private static final String COOKIE_NAME = "__Host-XSRF-TOKEN";
     private static final String HEADER_NAME = "X-XSRF-TOKEN";
     private static final String PARAMETER_NAME = "_csrf";
-    private static final Duration TOKEN_EXPIRY = Duration.ofMinutes(30);
 
     private final CsrfTokenService csrfTokenService;
+
+    @Value("${csrf.token-expiry:30m}")
+    private Duration tokenExpiry;
 
     private String currentUserIdentifier() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -61,7 +64,7 @@ public class CustomCsrfTokenRepository implements CsrfTokenRepository {
                 .path("/")
                 .sameSite("None")
                 .partitioned(true)
-                .maxAge(token != null ? TOKEN_EXPIRY : Duration.ZERO)
+                .maxAge(token != null ? tokenExpiry : Duration.ZERO)
                 .build();
 
         response.addHeader(

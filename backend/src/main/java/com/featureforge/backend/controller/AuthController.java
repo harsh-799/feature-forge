@@ -9,7 +9,8 @@ import com.featureforge.backend.service.RefreshTokenService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -20,13 +21,19 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 
 @RestController
-@AllArgsConstructor
+@RequiredArgsConstructor
 @RequestMapping("/auth")
 public class AuthController {
 
     private final AuthService authService;
     private final CsrfTokenService csrfTokenService;
     private final RefreshTokenService refreshTokenService;
+
+    @Value("${jwt.access-token-expiry:15m}")
+    private Duration accessTokenExpiry;
+
+    @Value("${jwt.refresh-token-expiry:7d}")
+    private Duration refreshTokenExpiry;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
@@ -38,25 +45,8 @@ public class AuthController {
 
         LoginResponse loginResponse = authService.login(loginRequest);
 
-        ResponseCookie accessCookie = ResponseCookie
-                .from("__Host-ACCESS-TOKEN", loginResponse.getAccessToken())
-                .httpOnly(true)
-                .secure(true)
-                .path("/")
-                .sameSite("None")
-                .partitioned(true)
-                .maxAge(Duration.ofMinutes(15))
-                .build();
-
-        ResponseCookie refreshCookie = ResponseCookie
-                .from("__Secure-REFRESH-TOKEN", loginResponse.getRefreshToken())
-                .httpOnly(true)
-                .secure(true)
-                .path("/auth/refresh")
-                .sameSite("None")
-                .partitioned(true)
-                .maxAge(Duration.ofDays(7))
-                .build();
+        ResponseCookie accessCookie = buildAccessCookie(loginResponse.getAccessToken());
+        ResponseCookie refreshCookie = buildRefreshCookie(loginResponse.getRefreshToken());
 
         LoginResponse response = LoginResponse.builder()
                 .status(loginResponse.isStatus())
@@ -105,25 +95,8 @@ public class AuthController {
         RefreshTokenResult tokenResponse =
                 refreshTokenService.refreshToken(refreshToken);
 
-        ResponseCookie accessCookie = ResponseCookie
-                .from("__Host-ACCESS-TOKEN", tokenResponse.getAccessToken())
-                .httpOnly(true)
-                .secure(true)
-                .path("/")
-                .sameSite("None")
-                .partitioned(true)
-                .maxAge(Duration.ofMinutes(15))
-                .build();
-
-        ResponseCookie refreshCookie = ResponseCookie
-                .from("__Secure-REFRESH-TOKEN", tokenResponse.getRefreshToken())
-                .httpOnly(true)
-                .secure(true)
-                .path("/auth/refresh")
-                .sameSite("None")
-                .partitioned(true)
-                .maxAge(Duration.ofDays(7))
-                .build();
+        ResponseCookie accessCookie = buildAccessCookie(tokenResponse.getAccessToken());
+        ResponseCookie refreshCookie = buildRefreshCookie(tokenResponse.getRefreshToken());
 
         RefreshResponse response = new RefreshResponse(
                 true,
@@ -137,5 +110,28 @@ public class AuthController {
                 .body(response);
     }
 
+    private ResponseCookie buildAccessCookie(String token) {
+        return ResponseCookie
+                .from("__Host-ACCESS-TOKEN", token)
+                .httpOnly(true)
+                .secure(true)
+                .path("/")
+                .sameSite("None")
+                .partitioned(true)
+                .maxAge(accessTokenExpiry)
+                .build();
+    }
+
+    private ResponseCookie buildRefreshCookie(String token) {
+        return ResponseCookie
+                .from("__Secure-REFRESH-TOKEN", token)
+                .httpOnly(true)
+                .secure(true)
+                .path("/auth/refresh")
+                .sameSite("None")
+                .partitioned(true)
+                .maxAge(refreshTokenExpiry)
+                .build();
+    }
 
 }

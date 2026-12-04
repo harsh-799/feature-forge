@@ -10,7 +10,8 @@ import com.featureforge.backend.exception.UserDoesNotExistException;
 import com.featureforge.backend.repository.RefreshTokenRepository;
 import com.featureforge.backend.repository.UserRepository;
 import com.featureforge.backend.util.HashingUtil;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +21,16 @@ import java.time.Instant;
 import java.util.Base64;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final HashingUtil hashingUtil;
     private final JwtService jwtService;
     private final UserRepository userRepository;
+
+    @Value("${jwt.refresh-token-expiry:7d}")
+    private Duration refreshTokenExpiry;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -49,7 +53,7 @@ public class RefreshTokenService {
                 .userId(userId)
                 .tokenHash(tokenHash)
                 .status(RefreshTokenStatus.ACTIVE)
-                .expiresAt(Instant.now().plus(Duration.ofDays(7)))
+                .expiresAt(Instant.now().plus(refreshTokenExpiry))
                 .build();
 
         refreshTokenRepository.save(refreshToken);

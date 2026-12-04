@@ -20,7 +20,9 @@ public class CsrfTokenService {
 
     private final HashingUtil hashingUtil;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    private static final Duration TOKEN_EXPIRY = Duration.ofMinutes(30);
+
+    @Value("${csrf.token-expiry:30m}")
+    private Duration tokenExpiry;
 
     public String generateNewCsrfToken(String userIdentifier) {
 
@@ -33,7 +35,7 @@ public class CsrfTokenService {
                 .encodeToString(randomBytes);
 
         long expiry = Instant.now()
-                .plus(TOKEN_EXPIRY)
+                .plus(tokenExpiry)
                 .getEpochSecond();
 
         String data = nonce + ":" + expiry + ":" + userIdentifier;

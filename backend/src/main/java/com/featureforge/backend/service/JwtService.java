@@ -17,6 +17,9 @@ public class JwtService {
     @Value("${jwt.secret}")
     private String SECRET_KEY;
 
+    @Value("${jwt.access-token-expiry:15m}")
+    private Duration accessTokenExpiry;
+
     private SecretKey getSigningKey() {
         byte [] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
         return Keys.hmacShaKeyFor(keyBytes);
@@ -27,7 +30,7 @@ public class JwtService {
                 .subject(email)
                 .issuedAt(new Date())
                 .expiration(
-                        Date.from(Instant.now().plus(Duration.ofMinutes(15)))
+                        Date.from(Instant.now().plus(accessTokenExpiry))
                 )
                 .signWith(getSigningKey())
                 .compact();

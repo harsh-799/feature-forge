@@ -12,11 +12,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -28,6 +31,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.Duration;
 import java.util.List;
 
 @Configuration
@@ -49,11 +53,11 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/auth/register").permitAll()
                 .requestMatchers("/auth/login").permitAll()
+                .requestMatchers("/auth/refresh").permitAll()
                 .requestMatchers("/api/v1/evaluate").permitAll()
                 .requestMatchers("/health").permitAll()
                 .requestMatchers("/auth/forgot-password").permitAll()
                 .requestMatchers("/auth/reset-password").permitAll()
-                .requestMatchers("/auth/refresh").permitAll()
                 .anyRequest().authenticated()
         );
 
@@ -81,11 +85,19 @@ public class SecurityConfig {
                 .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(csrfTokenRequestHandler)
                 .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
+                .requireCsrfProtectionMatcher(request -> {
+                    if (!CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)) {
+                        return false;
+                    }
+                    // Skip CSRF when unauthenticated so protected endpoints return 401 before touching CSRF cookies
+                    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+                    return auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
+                })
                 .ignoringRequestMatchers(
                         "/auth/login",
                         "/auth/register",
-                        "/auth/forgot-password",
-                        "/auth/refresh"
+                        "/auth/refresh",
+                        "/auth/forgot-password"
                 )
         );
 
@@ -145,6 +157,7 @@ public class SecurityConfig {
         );
 
         configuration.setAllowCredentials(true);
+        configuration.setMaxAge(Duration.ofHours(2));
 
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();

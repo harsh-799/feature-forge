@@ -1,6 +1,7 @@
 const API_BASE_URL = import.meta.env.API_BASE_URL || 'http://localhost:8080';
 
 const listeners = new Set();
+const csrfListeners = new Set();
 
 export const subscribeTo401 = (listener) => {
   listeners.add(listener);
@@ -13,6 +14,17 @@ const notify401 = () => {
   listeners.forEach((listener) => listener());
 };
 
+export const subscribeToCsrfToken = (listener) => {
+  csrfListeners.add(listener);
+  return () => {
+    csrfListeners.delete(listener);
+  };
+};
+
+const notifyCsrfToken = (token) => {
+  csrfListeners.forEach((listener) => listener(token));
+};
+
 // In-memory CSRF token storage (strictly memory-only; never saved to localStorage or sessionStorage)
 let inMemoryCsrfToken = null;
 let csrfInitPromise = null;
@@ -20,6 +32,7 @@ let refreshAuthPromise = null;
 
 export const setInMemoryCsrfToken = (token) => {
   inMemoryCsrfToken = token;
+  notifyCsrfToken(token);
 };
 
 export const getInMemoryCsrfToken = () => inMemoryCsrfToken;
@@ -29,6 +42,7 @@ export const getCsrfInitPromise = () => csrfInitPromise;
 export const clearInMemoryCsrfToken = () => {
   inMemoryCsrfToken = null;
   csrfInitPromise = null;
+  notifyCsrfToken(null);
 };
 
 /**
@@ -54,7 +68,12 @@ export const refreshAccessToken = async () => {
       throw { response: { data: errorData, status: response.status } };
     }
 
-    return response.json().catch(() => ({ success: true }));
+    const data = await response.json().catch(() => ({ success: true }));
+    const rotatedCsrfToken = data?.csrfToken || data?.token || null;
+    if (rotatedCsrfToken) {
+      setInMemoryCsrfToken(rotatedCsrfToken);
+    }
+    return data;
   })().finally(() => {
     refreshAuthPromise = null;
   });
@@ -101,7 +120,12 @@ export const fetchCsrfToken = async () => {
       let response = await requestCsrfEndpoint();
 
       if (response.status === 401) {
-        await refreshAccessToken();
+        const refreshData = await refreshAccessToken();
+        const refreshedCsrfToken = refreshData?.csrfToken || refreshData?.token || inMemoryCsrfToken;
+        if (refreshedCsrfToken) {
+          setInMemoryCsrfToken(refreshedCsrfToken);
+          return refreshedCsrfToken;
+        }
         response = await requestCsrfEndpoint();
       }
 
@@ -112,10 +136,10 @@ export const fetchCsrfToken = async () => {
 
       const data = await response.json();
       const token = data?.csrfToken || data?.token || null;
-      inMemoryCsrfToken = token;
+      setInMemoryCsrfToken(token);
       return token;
     } catch (err) {
-      inMemoryCsrfToken = null;
+      setInMemoryCsrfToken(null);
       throw err;
     } finally {
       csrfInitPromise = null;

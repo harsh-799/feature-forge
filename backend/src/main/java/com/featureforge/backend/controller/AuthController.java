@@ -3,9 +3,11 @@ package com.featureforge.backend.controller;
 import com.featureforge.backend.dto.RefreshTokenResult;
 import com.featureforge.backend.dto.request.*;
 import com.featureforge.backend.dto.response.*;
+import com.featureforge.backend.security.CustomCsrfTokenRepository;
 import com.featureforge.backend.service.AuthService;
-import com.featureforge.backend.service.CsrfTokenService;
 import com.featureforge.backend.service.RefreshTokenService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -26,7 +28,7 @@ import java.time.Duration;
 public class AuthController {
 
     private final AuthService authService;
-    private final CsrfTokenService csrfTokenService;
+    private final CustomCsrfTokenRepository csrfTokenRepository;
     private final RefreshTokenService refreshTokenService;
 
     @Value("${jwt.access-token-expiry:15m}")
@@ -90,6 +92,8 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<RefreshResponse> refresh(
+            HttpServletRequest request,
+            HttpServletResponse response,
             @CookieValue("__Secure-REFRESH-TOKEN") String refreshToken) {
 
         RefreshTokenResult tokenResponse =
@@ -98,16 +102,20 @@ public class AuthController {
         ResponseCookie accessCookie = buildAccessCookie(tokenResponse.getAccessToken());
         ResponseCookie refreshCookie = buildRefreshCookie(tokenResponse.getRefreshToken());
 
-        RefreshResponse response = new RefreshResponse(
+        CsrfToken csrfToken = csrfTokenRepository.createToken(tokenResponse.getCsrfToken());
+        csrfTokenRepository.saveToken(csrfToken, request, response);
+
+        RefreshResponse body = new RefreshResponse(
                 true,
-                "Tokens refreshed successfully"
+                "Tokens refreshed successfully",
+                tokenResponse.getCsrfToken()
         );
 
         return ResponseEntity
                 .ok()
                 .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
-                .body(response);
+                .body(body);
     }
 
     private ResponseCookie buildAccessCookie(String token) {

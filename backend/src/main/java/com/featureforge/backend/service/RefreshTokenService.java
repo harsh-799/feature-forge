@@ -27,6 +27,7 @@ public class RefreshTokenService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final HashingUtil hashingUtil;
     private final JwtService jwtService;
+    private final CsrfTokenService csrfTokenService;
     private final UserRepository userRepository;
 
     @Value("${jwt.refresh-token-expiry:7d}")
@@ -86,10 +87,12 @@ public class RefreshTokenService {
 
         String newAccessToken = jwtService.generateJWTToken(currentUser.getEmail());
         String newRefreshToken = generateRefreshToken(currentUser.getId());
+        String newCsrfToken = csrfTokenService.generateNewCsrfToken(currentUser.getEmail());
 
         return new RefreshTokenResult(
                 newAccessToken,
-                newRefreshToken
+                newRefreshToken,
+                newCsrfToken
         );
 
     }

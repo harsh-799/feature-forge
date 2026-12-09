@@ -40,16 +40,20 @@ public class CustomCsrfTokenRepository implements CsrfTokenRepository {
 
         return auth.getName(); // returns the email, via CustomUserDetails.getUsername()
     }
+    public CsrfToken createToken(String tokenValue) {
+        return new DefaultCsrfToken(
+                HEADER_NAME,
+                PARAMETER_NAME,
+                tokenValue
+        );
+    }
+
     @Override
     public CsrfToken generateToken(HttpServletRequest request) {
 
         String token = csrfTokenService.generateNewCsrfToken(currentUserIdentifier());
 
-        return new DefaultCsrfToken(
-                HEADER_NAME,
-                PARAMETER_NAME,
-                token
-        );
+        return createToken(token);
     }
 
     @Override

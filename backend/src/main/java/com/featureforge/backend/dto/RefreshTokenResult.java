@@ -13,5 +13,6 @@ public class RefreshTokenResult {
 
     private String accessToken;
     private String refreshToken;
+    private String csrfToken;
 
 }

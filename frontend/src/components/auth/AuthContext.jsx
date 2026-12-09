@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   subscribeTo401,
+  subscribeToCsrfToken,
   fetchCsrfToken,
   setInMemoryCsrfToken,
   getInMemoryCsrfToken,
@@ -132,7 +133,7 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  // Listen to global 401 Unauthorized API responses
+  // Listen to global 401 Unauthorized API responses and CSRF token rotations
   useEffect(() => {
     const handleUnauthorized = () => {
       clearInMemoryCsrfToken();
@@ -160,8 +161,14 @@ export const AuthProvider = ({ children }) => {
       }
     };
 
-    const unsubscribe = subscribeTo401(handleUnauthorized);
-    return () => unsubscribe();
+    const unsubscribe401 = subscribeTo401(handleUnauthorized);
+    const unsubscribeCsrf = subscribeToCsrfToken((token) => {
+      setCsrfTokenState(token);
+    });
+    return () => {
+      unsubscribe401();
+      unsubscribeCsrf();
+    };
   }, [navigate]);
 
   return (

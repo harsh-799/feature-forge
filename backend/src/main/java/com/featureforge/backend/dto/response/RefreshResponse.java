@@ -10,4 +10,5 @@ import lombok.Setter;
 public class RefreshResponse {
     private boolean success;
     private String message;
+    private String csrfToken;
 }

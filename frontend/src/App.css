@@ -105,23 +105,41 @@
 /* ========================================================
    CUSTOM REACT-TOASTIFY FEATUREFORGE OVERRIDES
    ======================================================== */
-.Toastify__toast-container {
-  padding: 24px;
-  width: 380px;
-  top: 24px;
-  right: 24px;
+.Toastify__toast-container.Toastify__toast-container--bottom-right {
+  padding: 0;
+  width: auto;
+  min-width: 260px;
+  max-width: 380px;
+  top: auto;
+  bottom: 20px;
+  right: 20px;
+  pointer-events: none;
 }
 
 @media (max-width: 480px) {
-  .Toastify__toast-container {
-    width: 100%;
-    padding: 16px;
-    top: 8px;
-    right: 0;
+  .Toastify__toast-container.Toastify__toast-container--bottom-right {
+    width: max-content;
+    min-width: 220px;
+    max-width: calc(100vw - 32px);
+    padding: 0;
+    top: auto;
+    left: 50%;
+    right: auto;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    margin: 0;
+  }
+
+  .Toastify__toast-container .Toastify__toast {
+    padding: 10px 14px;
+    font-size: 13px !important;
+    border-radius: 12px !important;
+    margin-bottom: 8px;
   }
 }
 
 .Toastify__toast-container .Toastify__toast {
+  pointer-events: auto;
   background-color: var(--charcoal) !important;
   /* Warm Charcoal Black */
   color: #FAF8F5 !important;
@@ -177,7 +195,7 @@
 @keyframes toastEnter {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.98);
+    transform: translateY(10px) scale(0.98);
   }
 
   to {
@@ -194,16 +212,20 @@
 
   to {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(8px);
   }
 }
 
-.Toastify__bounce-enter--top-right,
-.Toastify__slide-enter--top-right {
+.Toastify__bounce-enter--bottom-right,
+.Toastify__slide-enter--bottom-right,
+.Toastify__bounce-enter--bottom-center,
+.Toastify__slide-enter--bottom-center {
   animation: toastEnter 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
 }
 
-.Toastify__bounce-exit--top-right,
-.Toastify__slide-exit--top-right {
+.Toastify__bounce-exit--bottom-right,
+.Toastify__slide-exit--bottom-right,
+.Toastify__bounce-exit--bottom-center,
+.Toastify__slide-exit--bottom-center {
   animation: toastExit 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
 }

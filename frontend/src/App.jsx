@@ -104,14 +104,14 @@ function App() {
 
         {/* Globally configured Toast Container */}
         <ToastContainer
-          position="top-right"
+          position="bottom-right"
           autoClose={1500}
           hideProgressBar
           newestOnTop={false}
           closeOnClick
           rtl={false}
           pauseOnFocusLoss={false}
-          draggable={false}
+          draggable
           pauseOnHover
           theme="light"
           icon={({ type }) => {

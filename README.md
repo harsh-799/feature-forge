@@ -74,17 +74,18 @@ Java Application ──> FeatureForge Java SDK ──> POST /api/v1/evaluate + X
 FeatureForge implements an HttpOnly cookie-based authentication architecture with stateless CSRF protection to secure authenticated dashboard and API operations.
 
 ### Authentication
-- **HttpOnly JWT Cookies (`__Host-ACCESS-TOKEN`):** Authentication tokens are stored in `HttpOnly`, `Secure`, `SameSite=None`, `Path=/` cookies to prevent direct access through client-side JavaScript and mitigate token theft via Cross-Site Scripting (XSS).
+- **HttpOnly JWT Cookies (`__Host-ACCESS-TOKEN`):** Authentication tokens are stored in `HttpOnly`, `Secure`, `SameSite=None`, `Partitioned`, `Path=/` cookies to prevent direct access through client-side JavaScript and mitigate token theft via Cross-Site Scripting (XSS).
+- **Rotating Refresh Tokens (`__Secure-REFRESH-TOKEN`):** Long-lived opaque refresh tokens (7-day lifetime) are stored as SHA-256 hashes in the database and delivered in an `HttpOnly`, `Secure`, `SameSite=None`, `Partitioned` cookie scoped strictly to `Path=/auth/refresh`. On `401 Unauthorized`, the frontend client performs a deduplicated `POST /auth/refresh` request to rotate both access and refresh tokens before retrying the original request.
 - **Bearer Header Fallback:** The backend authentication filter extracts the JWT from the `__Host-ACCESS-TOKEN` cookie while retaining backward compatibility with `Authorization: Bearer <token>` headers for programmatic API clients and SDK integrations.
-- **Token Expiration:** Access tokens maintain a limited lifetime (15 minutes in cookies) to reduce the exposure window of compromised credentials.
+- **Token Expiration:** Access tokens maintain a short lifetime (15 minutes by default) to limit the exposure window of compromised credentials.
 
 ### CSRF Protection
-- **Stateless CSRF Tokens (`__Host-XSRF-TOKEN`):** Uses cryptographically signed CSRF tokens containing a 32-byte secure random nonce, an expiration timestamp, and an HMAC-SHA256 signature (`nonce.expiry.signature`), avoiding server-side session storage.
-- **In-Memory Token Handling:** The backend sets the signed token in an `HttpOnly`, `Secure` cookie (`__Host-XSRF-TOKEN`) and exposes it through `GET /auth/csrf`. The frontend retrieves the token and stores it strictly in React memory—never in `localStorage` or `sessionStorage`.
+- **Stateless CSRF Tokens (`__Host-XSRF-TOKEN`):** Uses cryptographically signed CSRF tokens (30-minute lifetime) binding a 32-byte secure random nonce, an expiration timestamp, and the user's identifier via an HMAC-SHA256 signature (`nonce.expiry.signature`), avoiding server-side session storage.
+- **In-Memory Token Handling:** The backend sets the signed token in an `HttpOnly`, `Secure`, `SameSite=None`, `Partitioned` cookie (`__Host-XSRF-TOKEN`) and exposes it through `GET /auth/csrf` as well as `POST /auth/refresh`. The frontend stores the token strictly in memory—never in `localStorage` or `sessionStorage`.
 - **Custom Request Headers (`X-XSRF-TOKEN`):** The frontend centralized API client automatically includes the `X-XSRF-TOKEN` header on all state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`). Safe methods (`GET`, `HEAD`, `OPTIONS`) do not require the CSRF header.
 - **Asynchronous, Non-Blocking Initialization:** CSRF token retrieval is triggered asynchronously following login and on page refresh, ensuring navigation to the dashboard and safe read requests are never blocked. State-changing requests automatically await the centralized initialization promise if it is still pending.
-- **Cookie-Based Validation:** The backend validates the CSRF token signature, expiry, and cookie-to-header match before processing protected requests.
-- **Automatic Refresh on Expiry:** If a state-changing request encounters a 403 caused by an expired CSRF token, the client automatically requests a fresh token and retries the request once, without retrying genuine authorization failures.
+- **Cookie-Based Validation:** The backend validates the CSRF token signature, expiry, user binding, and cookie-to-header match before processing protected requests.
+- **Proactive Rotation & Expiry Fallback:** `POST /auth/refresh` proactively rotates and returns a new user-bound CSRF token alongside the refreshed access token, preventing a follow-up `403` + `GET /auth/csrf` round trip when both expire. If a state-changing request still encounters a `403` caused by a stale or cross-tab CSRF token, the client automatically fetches the latest token and retries once, without retrying genuine authorization failures.
 
 This approach provides CSRF protection without maintaining server-side CSRF token sessions.
 

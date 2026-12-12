@@ -56,12 +56,10 @@ public class CustomCsrfTokenRepository implements CsrfTokenRepository {
         return createToken(token);
     }
 
-    @Override
-    public void saveToken(@Nullable CsrfToken token, HttpServletRequest request, HttpServletResponse response) {
-
+    public ResponseCookie buildCookie(@Nullable CsrfToken token) {
         String tokenValue = (token != null) ? token.getToken() : "";
 
-        ResponseCookie cookie = ResponseCookie
+        return ResponseCookie
                 .from(COOKIE_NAME, tokenValue)
                 .httpOnly(true)
                 .secure(true)
@@ -70,12 +68,14 @@ public class CustomCsrfTokenRepository implements CsrfTokenRepository {
                 .partitioned(true)
                 .maxAge(token != null ? tokenExpiry : Duration.ZERO)
                 .build();
+    }
 
+    @Override
+    public void saveToken(@Nullable CsrfToken token, HttpServletRequest request, HttpServletResponse response) {
         response.addHeader(
                 HttpHeaders.SET_COOKIE,
-                cookie.toString()
+                buildCookie(token).toString()
         );
-
     }
 
     @Override

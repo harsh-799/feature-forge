@@ -6,8 +6,6 @@ import com.featureforge.backend.dto.response.*;
 import com.featureforge.backend.security.CustomCsrfTokenRepository;
 import com.featureforge.backend.service.AuthService;
 import com.featureforge.backend.service.RefreshTokenService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -92,8 +90,6 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<RefreshResponse> refresh(
-            HttpServletRequest request,
-            HttpServletResponse response,
             @CookieValue("__Secure-REFRESH-TOKEN") String refreshToken) {
 
         RefreshTokenResult tokenResponse =
@@ -103,7 +99,7 @@ public class AuthController {
         ResponseCookie refreshCookie = buildRefreshCookie(tokenResponse.getRefreshToken());
 
         CsrfToken csrfToken = csrfTokenRepository.createToken(tokenResponse.getCsrfToken());
-        csrfTokenRepository.saveToken(csrfToken, request, response);
+        ResponseCookie csrfCookie = csrfTokenRepository.buildCookie(csrfToken);
 
         RefreshResponse body = new RefreshResponse(
                 true,
@@ -115,6 +111,7 @@ public class AuthController {
                 .ok()
                 .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, csrfCookie.toString())
                 .body(body);
     }
 

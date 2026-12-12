@@ -58,9 +58,6 @@ export const refreshAccessToken = async () => {
     const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
     });
 
     if (!response.ok) {
@@ -86,9 +83,6 @@ const requestCsrfEndpoint = async () => {
   let response = await fetch(`${API_BASE_URL}/auth/csrf`, {
     method: 'GET',
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-    },
   });
 
   // Forward/backward compatibility fallback in case endpoint is mapped at /csrf
@@ -96,9 +90,6 @@ const requestCsrfEndpoint = async () => {
     response = await fetch(`${API_BASE_URL}/csrf`, {
       method: 'GET',
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
     });
   }
 
@@ -190,9 +181,10 @@ export const request = async (path, options = {}) => {
   const method = (options.method || 'GET').toUpperCase();
   const isStateChanging = isStateChangingMethod(method);
   const isExempt = isCsrfExemptEndpoint(url);
+  const hasBody = options.body !== undefined && options.body !== null;
 
   const headers = {
-    'Content-Type': 'application/json',
+    ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
     ...options.headers,
   };
 

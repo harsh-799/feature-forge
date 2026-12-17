@@ -166,6 +166,18 @@ export default function FeatureDetails() {
     loadFeatureDetails();
   }, [id, currentWorkspaceId]);
 
+  const patchEnvironment = (envName, patch) => {
+    setFeature((prev) => {
+      if (!prev || !prev.environments) return prev;
+      return {
+        ...prev,
+        environments: prev.environments.map((e) =>
+          e.name === envName ? { ...e, ...patch } : e
+        )
+      };
+    });
+  };
+
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -193,8 +205,15 @@ export default function FeatureDetails() {
       }
 
       await updateFeature(id, payload);
+      const nextDescription = payload.description || feature.description || '';
+      setFeature((prev) => prev ? {
+        ...prev,
+        ...(payload.name !== undefined ? { name: payload.name } : {}),
+        ...(payload.description ? { description: payload.description } : {})
+      } : prev);
+      setEditName(payload.name !== undefined ? payload.name : feature.name);
+      setEditDesc(nextDescription);
       toast.success('Feature details updated successfully!');
-      loadFeatureDetails();
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -209,7 +228,7 @@ export default function FeatureDetails() {
     try {
       await promoteFeature(id, { workspaceID: currentWorkspaceId });
       toast.success('Feature flag promoted to Staging / QA!');
-      loadFeatureDetails();
+      await loadFeatureDetails(false);
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -224,7 +243,7 @@ export default function FeatureDetails() {
     try {
       await repromoteFeature(id, { workspaceID: currentWorkspaceId });
       toast.success('Feature flag re-promoted to QA!');
-      loadFeatureDetails();
+      await loadFeatureDetails(false);
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -238,8 +257,8 @@ export default function FeatureDetails() {
     setIsSubmitting(true);
     try {
       await verifyFeatureQA(id, { workspaceId: currentWorkspaceId });
+      setFeature((prev) => prev ? { ...prev, status: 'QA_VERIFIED' } : prev);
       toast.success('QA Approval complete. Feature is verified!');
-      loadFeatureDetails();
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -259,14 +278,19 @@ export default function FeatureDetails() {
 
     setIsSubmitting(true);
     try {
+      const trimmedReason = rejectionReason.trim();
       await rejectFeatureQA(id, {
         workspaceId: currentWorkspaceId,
-        rejectionReason: rejectionReason.trim()
+        rejectionReason: trimmedReason
       });
+      setFeature((prev) => prev ? {
+        ...prev,
+        status: 'QA_REJECTED',
+        rejectionReason: trimmedReason
+      } : prev);
       toast.success('QA Rejection submitted.');
       setIsRejecting(false);
       setRejectionReason('');
-      loadFeatureDetails();
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -281,7 +305,7 @@ export default function FeatureDetails() {
     try {
       await approveFeatureProduction(id, { workspaceId: currentWorkspaceId });
       toast.success('Feature approved for PRODUCTION release!');
-      loadFeatureDetails();
+      await loadFeatureDetails(false);
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -300,9 +324,12 @@ export default function FeatureDetails() {
         workspaceId: currentWorkspaceId,
         rolloutPercentage: actRollout
       });
+      patchEnvironment('PRODUCTION', { enabled: true, rolloutPercentage: actRollout });
+      setRolloutVal(actRollout);
+      setScheduleAction('UPDATE_ROLLOUT');
+      setScheduleRollout(actRollout);
       toast.success('Feature activated in PRODUCTION!');
       setIsActivating(false);
-      await loadFeatureDetails(false);
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -316,9 +343,11 @@ export default function FeatureDetails() {
     setIsSubmitting(true);
     try {
       await deactivateFeatureProduction(id, { workspaceId: currentWorkspaceId });
+      patchEnvironment('PRODUCTION', { enabled: false });
+      setScheduleAction('ACTIVATE');
+      setScheduleRollout(10);
       toast.success('Feature deactivated in PRODUCTION.');
       setConfirmDeactivate(false);
-      await loadFeatureDetails(false);
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -335,8 +364,11 @@ export default function FeatureDetails() {
         workspaceId: currentWorkspaceId,
         rolloutPercentage: rolloutVal
       });
+      patchEnvironment('PRODUCTION', { rolloutPercentage: rolloutVal });
+      if (scheduleAction === 'UPDATE_ROLLOUT') {
+        setScheduleRollout(rolloutVal);
+      }
       toast.success(`Production rollout updated to ${rolloutVal}%!`);
-      await loadFeatureDetails(false);
     } catch (err) {
       const msg = getErrorMessage(err);
       toast.error(msg);
@@ -443,8 +475,11 @@ export default function FeatureDetails() {
     setIsSubmitting(true);
     try {
       await deleteProductionSchedule(id, scheduleId, { workspaceId: currentWorkspaceId });
+      setFeature((prev) => prev ? {
+        ...prev,
+        scheduledChanges: (prev.scheduledChanges || []).filter((s) => s.id !== scheduleId)
+      } : prev);
       toast.success('Scheduled action cancelled successfully.');
-      await loadFeatureDetails(false);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to cancel scheduled action.'));
     } finally {
@@ -467,15 +502,7 @@ export default function FeatureDetails() {
     });
 
     // 2. Optimistic UI update: flip enabled state immediately in feature.environments
-    setFeature((prev) => {
-      if (!prev || !prev.environments) return prev;
-      return {
-        ...prev,
-        environments: prev.environments.map((e) =>
-          e.name === envName ? { ...e, enabled: targetEnabled } : e
-        )
-      };
-    });
+    patchEnvironment(envName, { enabled: targetEnabled });
 
     try {
       let response;
@@ -497,33 +524,15 @@ export default function FeatureDetails() {
 
       if (response && response.success) {
         toast.success(response.message || `${envName} environment configuration updated successfully.`);
-        // Background sync to pull any server-computed fields
-        await loadFeatureDetails(false);
       } else {
         // Rollback on unsuccessful response
-        setFeature((prev) => {
-          if (!prev || !prev.environments) return prev;
-          return {
-            ...prev,
-            environments: prev.environments.map((e) =>
-              e.name === envName ? { ...e, enabled: currentEnabled } : e
-            )
-          };
-        });
+        patchEnvironment(envName, { enabled: currentEnabled });
         toast.error(response?.message || `Failed to update ${envName} environment.`);
       }
     } catch (err) {
       if (envToggleSeqRef.current[envName] === currentSeq) {
         // Rollback on error
-        setFeature((prev) => {
-          if (!prev || !prev.environments) return prev;
-          return {
-            ...prev,
-            environments: prev.environments.map((e) =>
-              e.name === envName ? { ...e, enabled: currentEnabled } : e
-            )
-          };
-        });
+        patchEnvironment(envName, { enabled: currentEnabled });
         const msg = getErrorMessage(err);
         toast.error(msg);
       }

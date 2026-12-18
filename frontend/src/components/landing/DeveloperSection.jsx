@@ -1,9 +1,47 @@
+import { useEffect, useRef } from 'react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import './DeveloperSection.css'
 
+gsap.registerPlugin(ScrollTrigger)
+
 export default function DeveloperSection() {
+  const stageRef = useRef(null)
+  const cardRef = useRef(null)
+
+  useEffect(() => {
+    const stageEl = stageRef.current
+    const cardEl = cardRef.current
+    if (!stageEl || !cardEl) return
+
+    const mm = gsap.matchMedia()
+
+    mm.add(
+      '(min-width: 769px) and (prefers-reduced-motion: no-preference)',
+      () => {
+        if (navigator.connection?.saveData) return
+
+        gsap.from(cardEl, {
+          scale: 0.5,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: stageEl,
+            start: 'top bottom',
+            end: 'top center',
+            scrub: 1,
+            invalidateOnRefresh: true,
+          },
+        })
+      }
+    )
+
+    return () => mm.revert()
+  }, [])
+
   return (
     <section className="dx-section" id="docs">
-      <div className="dx-dark-container reveal-on-scroll">
+      <div className="dx-stage" ref={stageRef}>
+        <div className="dx-dark-container" ref={cardRef}>
         <div className="dx-grid">
           
           {/* Left Column: Code Editor */}
@@ -71,6 +109,7 @@ export default function DeveloperSection() {
             </div>
           </div>
 
+        </div>
         </div>
       </div>
     </section>

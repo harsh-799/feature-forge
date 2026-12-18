@@ -164,9 +164,31 @@
   will-change: opacity, transform;
 }
 
+@keyframes ctaOrangeBlink {
+  0% {
+    opacity: 0.5;
+    box-shadow: 0 0 4px var(--accent);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 14px var(--accent);
+  }
+  100% {
+    opacity: 0.5;
+    box-shadow: 0 0 4px var(--accent);
+  }
+}
+
 .cta-card.in-view .orange-pulse-dot {
   opacity: 1;
   transform: scale(1);
+  animation: ctaOrangeBlink 1.5s infinite ease-in-out 1.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-card.in-view .orange-pulse-dot {
+    animation: none;
+  }
 }
 
 .status-indicator-label {
